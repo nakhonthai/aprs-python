@@ -11,6 +11,7 @@ wind_multiplier = 0.44704
 rain_multiplier = 0.254
 
 key_map = {
+    # Standard APRS weather fields
     'g': 'wind_gust',
     'c': 'wind_direction',
     't': 'temperature',
@@ -24,8 +25,26 @@ key_map = {
     'L': 'luminosity',
     's': 'snow',
     '#': 'rain_raw',
+    # ESP32APRS extended fields (ESP32APRS_LoRa by HS5TQA)
+    'm': 'soil_temp',        # Soil temperature (°C)
+    'M': 'soil_moisture',    # Soil moisture (%VWC)
+    'w': 'water_temp',       # Water temperature (°C)
+    'W': 'water_tds',        # Water TDS (ppm)
+    'v': 'water_level',      # Water level (mm)
+    'd': 'pm25',             # Dust PM2.5 (μg/m³)
+    'D': 'pm100',            # Dust PM10 (μg/m³)
+    'x': 'co2',              # CO2 (ppm, 0–9999)
+    'X': 'co2',              # CO2 (ppm ÷10, 10000–99990)
+    'F': 'ch2o',             # Formaldehyde CH2O (μg/m³)
+    'o': 'tvoc',             # TVOC (μg/m³)
+    'u': 'uv',               # UV index
+    'n': 'sound',            # Sound level (dB)
+    'T': 'temperature',      # Temperature high-precision (°C), overwrites 't'
+    'H': 'humidity',         # Humidity high-precision (%RH), overwrites 'h'
 }
+
 val_map = {
+    # Standard APRS
     'g': lambda x: int(x) * wind_multiplier,
     'c': lambda x: int(x),
     'S': lambda x: int(x) * wind_multiplier,
@@ -39,7 +58,24 @@ val_map = {
     'L': lambda x: int(x),
     's': lambda x: float(x) * 25.4,
     '#': lambda x: int(x),
+    # ESP32APRS extended fields
+    'm': lambda x: (float(x) - 32) / 1.8,          # °F → °C
+    'M': lambda x: float(x) / 10.0,                # ×10 → %VWC
+    'w': lambda x: (float(x) - 32) / 1.8,          # °F → °C
+    'W': lambda x: int(x),                          # ppm
+    'v': lambda x: int(x),                          # mm
+    'd': lambda x: int(x),                          # μg/m³
+    'D': lambda x: int(x),                          # μg/m³
+    'x': lambda x: int(x),                          # ppm
+    'X': lambda x: int(x) * 10,                     # ÷10 encoded → ppm
+    'F': lambda x: int(x),                          # μg/m³
+    'o': lambda x: int(x),                          # μg/m³
+    'u': lambda x: int(x),                          # UV index
+    'n': lambda x: int(x),                          # dB
+    'T': lambda x: (float(x) / 50.0 - 32) / 1.8,  # (°F×50) → °C
+    'H': lambda x: float(x) / 10.0,                # ×10 → %RH
 }
+
 
 def parse_weather_data(body):
     parsed = {}
@@ -49,18 +85,43 @@ def parse_weather_data(body):
     body = body.replace('s', 'S', 1)
 
     # match as many parameters from the start, rest is comment
-    data = re.match(r"^([cSgtrpPlLs#][0-9\-\. ]{3}|h[0-9\. ]{2}|b[0-9\. ]{5})+", body)
+    data = re.match(
+        r"^("
+        r"[cSgtrpPlLs#][0-9\-\. ]{3}"  # standard 3-char fields
+        r"|h[0-9\. ]{2}"                # humidity 2-char
+        r"|b[0-9\. ]{5}"               # pressure 5-char
+        r"|[mwvdDn][0-9]{3}"           # soil/water/dust/sound 3-digit
+        r"|[MW][0-9]{3}"               # soil_moisture, water_tds 3-digit
+        r"|[xXFo][0-9]{4}"             # co2, ch2o, tvoc 4-digit
+        r"|u[0-9]{2}"                  # UV index 2-digit
+        r"|T-?[0-9]{3,4}"              # temperature high-precision
+        r"|H[0-9]{3}"                  # humidity high-precision
+        r")+", body)
 
     if data:
         data = data.group()
         # split out data from comment
         body = body[len(data):]
         # parse all weather parameters
-        data = re.findall(r"([cSgtrpPlLs#]\d{3}|t-\d{2}|h\d{2}|b\d{5}|s\.\d{2}|s\d\.\d)", data)
-        data = map(lambda x: (key_map[x[0]] , val_map[x[0]](x[1:])), data)
+        data = re.findall(
+            r"("
+            r"[cSgtrpPlLs#]\d{3}"   # standard 3-digit
+            r"|t-\d{2}"              # negative temperature (°F)
+            r"|h\d{2}"               # humidity
+            r"|b\d{5}"               # pressure
+            r"|s\.\d{2}|s\d\.\d"    # snow decimal variants
+            r"|[mwvdDn]\d{3}"        # soil/water/dust/sound 3-digit
+            r"|[MW]\d{3}"            # soil_moisture, water_tds
+            r"|[xXFo]\d{4}"          # co2, ch2o, tvoc 4-digit
+            r"|u\d{2}"               # UV index
+            r"|T-?\d{3,4}"           # temperature high-precision
+            r"|H\d{3}"               # humidity high-precision
+            r")", data)
+        data = map(lambda x: (key_map[x[0]], val_map[x[0]](x[1:])), data)
         parsed.update(dict(data))
 
     return (body, parsed)
+
 
 def parse_weather(body):
     match = re.match(r"^(\d{8})c[\. \d]{3}s[\. \d]{3}g[\. \d]{3}t[\. \d]{3}", body)
