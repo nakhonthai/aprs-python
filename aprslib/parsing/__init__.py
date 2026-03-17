@@ -43,21 +43,17 @@ from aprslib.parsing.message import *
 from aprslib.parsing.telemetry import *
 from aprslib.parsing.thirdparty import *
 from aprslib.parsing.weather import *
+from aprslib.parsing.telemetry_report import *
+from aprslib.parsing.nmea import *
+from aprslib.parsing.peet_bros import *
 
 unsupported_formats = {
-        '#':'raw weather report',
-        '$':'raw gps',
         '%':'agrelo',
         '&':'reserved',
         '(':'unused',
-        '*':'complete weather report',
         '+':'reserved',
         '-':'unused',
         '.':'reserved',
-        '<':'station capabilities',
-        '?':'general query format',
-        'T':'telemetry report',
-        '[':'maidenhead locator beacon',
         '\\':'unused',
         ']':'unused',
         '^':'unused',
@@ -200,6 +196,48 @@ def _try_toparse_body(packet_type, body, parsed):
         logger.debug("Attempting to parse as positionless weather report")
 
         body, result = parse_weather(body)
+
+    # Telemetry report
+    elif packet_type == 'T':
+        logger.debug("Attempting to parse as telemetry report packet")
+
+        body, result = parse_telemetry_report(body)
+
+    # Maidenhead locator beacon
+    elif packet_type == '[':
+        logger.debug("Attempting to parse as Maidenhead locator beacon")
+
+        body, result = parse_maidenhead(body)
+
+    # Station capabilities
+    elif packet_type == '<':
+        logger.debug("Attempting to parse as station capabilities packet")
+
+        body, result = parse_capabilities(body)
+
+    # General query
+    elif packet_type == '?':
+        logger.debug("Attempting to parse as general query packet")
+
+        body, result = parse_query(body)
+
+    # Raw GPS (NMEA)
+    elif packet_type == '$':
+        logger.debug("Attempting to parse as raw GPS (NMEA) packet")
+
+        body, result = parse_nmea(body)
+
+    # Raw weather (Peet Bros)
+    elif packet_type == '#':
+        logger.debug("Attempting to parse as raw weather packet (Peet Bros)")
+
+        body, result = parse_peet_bros_raw(body)
+
+    # Complete weather (Peet Bros)
+    elif packet_type == '*':
+        logger.debug("Attempting to parse as complete weather packet (Peet Bros)")
+
+        body, result = parse_peet_bros_complete(body)
 
     # postion report (regular or compressed)
     elif (packet_type in '!=/@;)' or
