@@ -19,41 +19,39 @@ def parse_position(packet_type, body):
         _, body = body.split('!', 1)
         packet_type = '!'
 
+    # Object report: ;NNNNNNNNN*DDHHMMzLAT/LON  (name is exactly 9 chars)
     if packet_type == ';':
         logger.debug("Attempting to parse object report format")
-        match = re.findall(r"^([b'\x20'-b'\x7e']{9})(\*|_)", body)
+        match = re.match(r"^([\x20-\x7e]{9})(\*|_)", body)
         if match:
-            name, flag = match[0]
             parsed.update({
-                'object_name': name,
-                'alive': flag == '*',
-                })
-
+                'object_name': match.group(1).strip(),
+                'alive': match.group(2) == '*',
+            })
             body = body[10:]
         else:
-            raise ParseError("invalid format")
-    else:
-        parsed.update({"messagecapable": packet_type in '@='})
+            raise ParseError("invalid object format")
 
-    if packet_type == ')':
+    # Item report: )NAME!LAT/LON  (name is 3-9 chars, no timestamp)
+    elif packet_type == ')':
         logger.debug("Attempting to parse item report format")
-        match = re.findall(r"^([b'\x20'b'\x22'-b'\x5e'b'\x60'-b'\x7e']{3,9})(\!|_)", body)
+        # item name: printable ASCII except '!' (\x21) and '_' (\x5f) which are used as flags
+        match = re.match(r"^([\x20\x22-\x5e\x60-\x7e]{3,9})([!_])", body)
         if match:
-            name, flag = match[0]
             parsed.update({
-                'object_name': name,
-                'alive': flag == '*',
-                })
-
-            body = body[len(name)+1:]
+                'item_name': match.group(1),
+                'alive': match.group(2) == '!',
+            })
+            body = body[len(match.group(1)) + 1:]
         else:
-            raise ParseError("invalid format")
+            raise ParseError("invalid item format")
+
+    # Regular position reports
     else:
         parsed.update({"messagecapable": packet_type in '@='})
 
-
-    # decode timestamp
-    if packet_type in "/@;)":
+    # decode timestamp — objects have timestamps, items do NOT
+    if packet_type in "/@;":
         body, result = parse_timestamp(body, packet_type)
         parsed.update(result)
 
@@ -74,6 +72,7 @@ def parse_position(packet_type, body):
             logger.debug("Parsed as normal position report")
         else:
             raise ParseError("invalid format")
+
     # check comment for weather information
     # Page 62 of the spec
     if parsed['symbol'] == '_':
@@ -87,16 +86,22 @@ def parse_position(packet_type, body):
         parsed.update({
             'comment': body.strip(' '),
             'weather': result,
-            })
+        })
     else:
         # decode comment
         parse_comment(body, parsed)
 
-    if packet_type == ';' or packet_type == ')':
+    # set format for object / item
+    if packet_type == ';':
         parsed.update({
             'object_format': parsed['format'],
             'format': 'object',
-            })
+        })
+    elif packet_type == ')':
+        parsed.update({
+            'object_format': parsed['format'],
+            'format': 'item',
+        })
 
     return ('', parsed)
 
