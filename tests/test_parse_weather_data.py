@@ -248,6 +248,78 @@ class ParseCommentWeather(unittest.TestCase):
 
         self.assertEqual(expected, parse(packet3))
 
+    def test_vbat(self):
+        expected = "", {
+            "vbat": 12.6
+        }
+        result = parse_weather_data("B1260")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "vbat": 0.0
+        }
+        result = parse_weather_data("B0000")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "vbat": 99.99
+        }
+        result = parse_weather_data("B9999")
+        self.assertEqual(expected, result)
+
+    def test_ibat(self):
+        expected = "", {
+            "ibat": 150
+        }
+        result = parse_weather_data("I0150")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "ibat": -123
+        }
+        result = parse_weather_data("I-0123")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "ibat": 0
+        }
+        result = parse_weather_data("I-0000")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "ibat": 9999
+        }
+        result = parse_weather_data("I9999")
+        self.assertEqual(expected, result)
+
+    def test_vsolar(self):
+        expected = "", {
+            "vsolar": 18.5
+        }
+        result = parse_weather_data("V1850")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "vsolar": 0.0
+        }
+        result = parse_weather_data("V0000")
+        self.assertEqual(expected, result)
+
+        expected = "", {
+            "vsolar": 99.99
+        }
+        result = parse_weather_data("V9999")
+        self.assertEqual(expected, result)
+
+    def test_battery_solar_positionless_packet(self):
+        packet = "A>B:_10090556c220s004g005t077r010p020P030h50b09900B1260I-0150V1850.BAT"
+        parsed = parse(packet)
+        self.assertEqual(parsed['weather']['vbat'], 12.6)
+        self.assertEqual(parsed['weather']['ibat'], -150)
+        self.assertEqual(parsed['weather']['vsolar'], 18.5)
+        self.assertEqual(parsed['weather']['pressure'], 990.0)
+        self.assertEqual(parsed['comment'], '.BAT')
+
     def test_position_packet(self):
         expected = "eCumulusWMR100", {
             "pressure": 1029.4,

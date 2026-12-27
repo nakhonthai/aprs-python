@@ -89,6 +89,12 @@ Extended weather fields from `ESP32APRS_LoRa <https://github.com/nakhonthai/ESP3
 +-------+----------------------+-----------------------------+
 | ``H`` | humidity             | %RH (high-precision, ×10)   |
 +-------+----------------------+-----------------------------+
+| ``B`` | vbat                 | V (battery voltage, ×100)   |
++-------+----------------------+-----------------------------+
+| ``I`` | ibat                 | mA (battery current, ±)     |
++-------+----------------------+-----------------------------+
+| ``V`` | vsolar               | V (solar voltage, ×100)     |
++-------+----------------------+-----------------------------+
 
 ``T`` and ``H`` encode the same measurement as ``t`` and ``h`` at higher precision
 and will overwrite them if both appear in the same packet.

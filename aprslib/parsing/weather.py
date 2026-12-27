@@ -41,6 +41,9 @@ key_map = {
     'n': 'sound',            # Sound level (dB)
     'T': 'temperature',      # Temperature high-precision (°C), overwrites 't'
     'H': 'humidity',         # Humidity high-precision (%RH), overwrites 'h'
+    'B': 'vbat',             # Battery voltage (V, ×100 encoded)
+    'I': 'ibat',             # Battery current (mA, signed)
+    'V': 'vsolar',           # Solar cell voltage (V, ×100 encoded)
 }
 
 val_map = {
@@ -74,6 +77,9 @@ val_map = {
     'n': lambda x: int(x),                          # dB
     'T': lambda x: (float(x) / 50.0 - 32) / 1.8,  # (°F×50) → °C
     'H': lambda x: float(x) / 10.0,                # ×10 → %RH
+    'B': lambda x: int(x) / 100.0,                 # ×100 → V
+    'I': lambda x: int(x),                         # signed mA
+    'V': lambda x: int(x) / 100.0,                 # ×100 → V
 }
 
 
@@ -96,6 +102,9 @@ def parse_weather_data(body):
         r"|u[0-9]{2}"                  # UV index 2-digit
         r"|T-?[0-9]{3,4}"              # temperature high-precision
         r"|H[0-9]{3}"                  # humidity high-precision
+        r"|B[0-9]{4}"                  # battery voltage (×100 V)
+        r"|I-?[0-9]{4}"                # battery current (mA, signed)
+        r"|V[0-9]{4}"                  # solar voltage (×100 V)
         r")+", body)
 
     if data:
@@ -116,6 +125,9 @@ def parse_weather_data(body):
             r"|u\d{2}"               # UV index
             r"|T-?\d{3,4}"           # temperature high-precision
             r"|H\d{3}"               # humidity high-precision
+            r"|B\d{4}"               # battery voltage
+            r"|I-?\d{4}"             # battery current
+            r"|V\d{4}"               # solar voltage
             r")", data)
         data = map(lambda x: (key_map[x[0]], val_map[x[0]](x[1:])), data)
         parsed.update(dict(data))
