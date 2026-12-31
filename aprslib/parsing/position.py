@@ -100,6 +100,11 @@ def parse_position(packet_type, body):
             result['wind_direction'] = wind_direction
         if wind_speed is not None and 'wind_speed' not in result:
             result['wind_speed'] = wind_speed
+        if not result:
+            # A packet using the weather station symbol (_ / WX) must carry
+            # weather data. If no weather information was found, this is not
+            # a valid weather report and the packet has to fail parsing.
+            raise ParseError("weather station symbol without weather data")
         parsed.update({
             'comment': body.strip(' '),
             'weather': result,

@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime
 
+from aprslib.exceptions import ParseError
 from aprslib.parsing import parse_position
 
 class ParsePositionDataExtAndWeather(unittest.TestCase):
@@ -190,6 +191,25 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
         self.assertEqual(result['weather']['wind_direction'], 338)
         self.assertNotIn('wind_speed', result['weather'])
         self.assertNotIn('wind_gust', result['weather'])
+
+    def test_position_packet_weather_symbol_without_weather_data(self):
+        # Weather symbol (_) only allows weather data; a plain position
+        # report must fail instead of producing an empty weather object.
+        packet_type = '@'
+        packet = "311157z1356.72N/10020.83E_Indy Igate   T=36\xb0 H=36%  P=1010"
+        self.assertRaises(ParseError, parse_position, packet_type, packet)
+
+    def test_position_packet_weather_symbol_with_partial_wind_only(self):
+        packet_type = '@'
+        packet = "092345z4903.50N/07201.75W_090/001"
+        _, result = parse_position(packet_type, packet)
+        self.assertEqual(result['weather']['wind_direction'], 90)
+        self.assertEqual(result['weather']['wind_speed'], 1 * 0.44704)
+
+    def test_position_packet_weather_symbol_with_placeholder_only(self):
+        packet_type = '@'
+        packet = "092345z4903.50N/07201.75W_.../...g...t...r...p...P...h..b....."
+        self.assertRaises(ParseError, parse_position, packet_type, packet)
 
 
 if __name__ == '__main__':

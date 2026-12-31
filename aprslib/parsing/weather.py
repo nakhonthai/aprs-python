@@ -141,6 +141,10 @@ def parse_weather(body):
         raise ParseError("invalid positionless weather report format")
 
     comment, weather = parse_weather_data(body[8:])
+    if not weather:
+        # Positionless weather reports (packet type '_') must contain at
+        # least one weather value, otherwise the packet fails parsing.
+        raise ParseError("positionless weather report without weather data")
 
     parsed = {
         'format': 'wx',

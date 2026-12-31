@@ -1,5 +1,6 @@
 import unittest
 
+from aprslib.exceptions import ParseError
 from aprslib.parsing import parse_weather_data
 from aprslib.parsing import parse
 
@@ -247,6 +248,11 @@ class ParseCommentWeather(unittest.TestCase):
         }
 
         self.assertEqual(expected, parse(packet3))
+
+        # Positionless weather packet with only placeholders has no weather data
+        packet4 = "A>B:_10090556c...s...g...t...r...p...P...h..b.....ABS1.2CDF"
+        with self.assertRaises(ParseError):
+            parse(packet4)
 
     def test_vbat(self):
         expected = "", {
