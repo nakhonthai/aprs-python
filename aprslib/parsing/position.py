@@ -4,7 +4,7 @@ from aprslib import base91
 from aprslib.exceptions import ParseError
 from aprslib.parsing import logger
 from aprslib.parsing.common import parse_timestamp, parse_comment, parse_data_extentions
-from aprslib.parsing.weather import parse_weather_data
+from aprslib.parsing.weather import parse_weather_data, wind_multiplier
 
 __all__ = [
         'parse_position',
@@ -76,6 +76,19 @@ def parse_position(packet_type, body):
     # check comment for weather information
     # Page 62 of the spec
     if parsed['symbol'] == '_':
+        # For weather stations the CS field holds wind direction and wind
+        # speed in knots in the form ddd/sss (page 92 of the spec).
+        # Keep zero values (000) as valid wind data, while "..." means no
+        # value was sent and must not be reported.
+        wind_match = re.match(r"^([0-9 \.]{3})/([0-9 \.]{3})", body)
+        wind_direction = None
+        wind_speed = None
+        if wind_match:
+            if wind_match.group(1).isdigit():
+                wind_direction = int(wind_match.group(1))
+            if wind_match.group(2).isdigit():
+                wind_speed = int(wind_match.group(2)) * wind_multiplier
+
         # attempt to parse winddir/speed
         # Page 92 of the spec
         body, result = parse_data_extentions(body)
@@ -83,6 +96,10 @@ def parse_position(packet_type, body):
 
         logger.debug("Attempting to parse weather report from comment")
         body, result = parse_weather_data(body)
+        if wind_direction is not None and 'wind_direction' not in result:
+            result['wind_direction'] = wind_direction
+        if wind_speed is not None and 'wind_speed' not in result:
+            result['wind_speed'] = wind_speed
         parsed.update({
             'comment': body.strip(' '),
             'weather': result,

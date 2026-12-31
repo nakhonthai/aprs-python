@@ -54,6 +54,8 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
             'speed': 1*1.852,
             'comment': '...dUII',
             'weather': {
+                'wind_direction': 90,
+                'wind_speed': 1*0.44704,
                 'wind_gust': 0.0,
                 'temperature': 18.88888888888889,
                 'rain_1h': 0.0,
@@ -80,6 +82,7 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
             'course': 90,
             'comment': '...dUII',
             'weather': {
+                'wind_direction': 90,
                 'wind_gust': 0.0,
                 'temperature': 18.88888888888889,
                 'rain_1h': 0.0,
@@ -106,6 +109,7 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
             'speed': 1*1.852,
             'comment': '...dUII',
             'weather': {
+                'wind_speed': 1*0.44704,
                 'wind_gust': 0.0,
                 'temperature': 18.88888888888889,
                 'rain_1h': 0.0,
@@ -156,6 +160,7 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
             'speed': 1*1.852,
             'comment': '...dUII',
             'weather': {
+                'wind_speed': 1*0.44704,
                 'wind_gust': 0.0,
                 'temperature': 18.88888888888889,
                 'rain_1h': 0.0,
@@ -165,6 +170,27 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
 
         _, result = parse_position(packet_type, packet)
         self.assertEqual(expected, result)
+
+    def test_position_packet_weather_wind_zero(self):
+        packet_type = ';'
+        packet = "NW0020   *310628z1553.67N/10005.77E_332/000g000t088r000p...P...h51b.....L746"
+        _, result = parse_position(packet_type, packet)
+        self.assertEqual(result['course'], 332)
+        self.assertEqual(result['weather']['wind_direction'], 332)
+        self.assertEqual(result['weather']['wind_speed'], 0.0)
+        self.assertEqual(result['weather']['wind_gust'], 0.0)
+        self.assertIn('wind_speed', result['weather'])
+        self.assertIn('wind_gust', result['weather'])
+
+    def test_position_packet_weather_wind_missing(self):
+        packet_type = ';'
+        packet = "NW0020   *310628z1553.67N/10005.77E_338/...g...t088r000p...P...h51b.....L746"
+        _, result = parse_position(packet_type, packet)
+        self.assertEqual(result['course'], 338)
+        self.assertEqual(result['weather']['wind_direction'], 338)
+        self.assertNotIn('wind_speed', result['weather'])
+        self.assertNotIn('wind_gust', result['weather'])
+
 
 if __name__ == '__main__':
     unittest.main()
