@@ -340,5 +340,17 @@ class ParseCommentWeather(unittest.TestCase):
         result = parse_weather_data("319/001g004t048r...p   P000h19b10294eCumulusWMR100")
         self.assertEqual(expected, result)
 
+    def test_aespg4_positionless_weather_zero_wind(self):
+        # Positionless weather (packet type '_') to AESPG4 with c000s000g000
+        # must also drop the zero wind fields, keeping other measurements.
+        packet = "TB8ATA-13>AESPG4,TCPIP*,qAC,T2NUERNBG:_01010458c000s000g000t054h34"
+        result = parse(packet)
+        self.assertEqual(result['format'], 'wx')
+        self.assertNotIn('wind_direction', result['weather'])
+        self.assertNotIn('wind_speed', result['weather'])
+        self.assertNotIn('wind_gust', result['weather'])
+        self.assertEqual(result['weather']['humidity'], 34)
+
+
 if __name__ == '__main__':
     unittest.main()

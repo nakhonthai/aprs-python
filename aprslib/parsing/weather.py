@@ -10,6 +10,37 @@ __all__ = [
 wind_multiplier = 0.44704
 rain_multiplier = 0.254
 
+# AESPG4 firmware reports 000/000g000 when no wind sensor data is available.
+# Such values have to be interpreted as missing (.../...g...) instead of 0.
+AESPG4_DESTINATION = 'AESPG4'
+
+
+def apply_weather_destination_rules(weather, tocall):
+    """Apply destination callsign specific rules to parsed weather data.
+
+    For AESPG4 packets the wind values 000/000g000 mean that no wind data
+    is available (same as .../...g...), so the wind fields are removed
+    instead of being reported as zero.
+
+    Args:
+        weather (dict): Parsed weather dict (modified in place)
+        tocall (str): Destination callsign of the packet
+
+    Returns:
+        dict: The weather dict
+    """
+    if not isinstance(weather, dict):
+        return weather
+    if str(tocall or '').upper() != AESPG4_DESTINATION:
+        return weather
+    if (weather.get('wind_direction') == 0
+            and weather.get('wind_speed') == 0
+            and weather.get('wind_gust') == 0):
+        weather.pop('wind_direction', None)
+        weather.pop('wind_speed', None)
+        weather.pop('wind_gust', None)
+    return weather
+
 key_map = {
     # Standard APRS weather fields
     'g': 'wind_gust',
@@ -135,12 +166,13 @@ def parse_weather_data(body):
     return (body, parsed)
 
 
-def parse_weather(body):
+def parse_weather(body, tocall=None):
     match = re.match(r"^(\d{8})c[\. \d]{3}s[\. \d]{3}g[\. \d]{3}t[\. \d]{3}", body)
     if not match:
         raise ParseError("invalid positionless weather report format")
 
     comment, weather = parse_weather_data(body[8:])
+    weather = apply_weather_destination_rules(weather, tocall)
     if not weather:
         # Positionless weather reports (packet type '_') must contain at
         # least one weather value, otherwise the packet fails parsing.

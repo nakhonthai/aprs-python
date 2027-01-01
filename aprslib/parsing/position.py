@@ -4,7 +4,7 @@ from aprslib import base91
 from aprslib.exceptions import ParseError
 from aprslib.parsing import logger
 from aprslib.parsing.common import parse_timestamp, parse_comment, parse_data_extentions
-from aprslib.parsing.weather import parse_weather_data, wind_multiplier
+from aprslib.parsing.weather import parse_weather_data, wind_multiplier, apply_weather_destination_rules
 
 __all__ = [
         'parse_position',
@@ -12,7 +12,7 @@ __all__ = [
         'parse_normal',
         ]
 
-def parse_position(packet_type, body):
+def parse_position(packet_type, body, tocall=None):
     parsed = {}
 
     if packet_type not in '!=/@;)':
@@ -100,6 +100,7 @@ def parse_position(packet_type, body):
             result['wind_direction'] = wind_direction
         if wind_speed is not None and 'wind_speed' not in result:
             result['wind_speed'] = wind_speed
+        result = apply_weather_destination_rules(result, tocall)
         if not result:
             # A packet using the weather station symbol (_ / WX) must carry
             # weather data. If no weather information was found, this is not

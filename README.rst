@@ -99,6 +99,11 @@ Extended weather fields from `ESP32APRS_LoRa <https://github.com/nakhonthai/ESP3
 ``T`` and ``H`` encode the same measurement as ``t`` and ``h`` at higher precision
 and will overwrite them if both appear in the same packet.
 
+For weather packets addressed to destination callsign ``AESPG4`` the wind values
+``000/000g000`` mean that no wind sensor data is available and are interpreted
+the same as ``.../...g...`` (no ``wind_direction``, ``wind_speed`` or
+``wind_gust`` fields are reported).
+
 See `the documentation <http://aprs-python.readthedocs.io/en/latest/>`_.
 
 Installation

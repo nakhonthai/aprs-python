@@ -195,7 +195,7 @@ def _try_toparse_body(packet_type, body, parsed):
     elif packet_type == '_':
         logger.debug("Attempting to parse as positionless weather report")
 
-        body, result = parse_weather(body)
+        body, result = parse_weather(body, parsed.get('to'))
 
     # Telemetry report
     elif packet_type == 'T':
@@ -243,7 +243,7 @@ def _try_toparse_body(packet_type, body, parsed):
     elif (packet_type in '!=/@;)' or
           0 <= body.find('!') < 40):  # page 28 of spec (PDF)
 
-        body, result = parse_position(packet_type, body)
+        body, result = parse_position(packet_type, body, parsed.get('to'))
 
     # we are done
     parsed.update(result)

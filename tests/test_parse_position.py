@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 
 from aprslib.exceptions import ParseError
-from aprslib.parsing import parse_position
+from aprslib.parsing import parse_position, parse
 
 class ParsePositionDataExtAndWeather(unittest.TestCase):
     def setUp(self):
@@ -210,6 +210,34 @@ class ParsePositionDataExtAndWeather(unittest.TestCase):
         packet_type = '@'
         packet = "092345z4903.50N/07201.75W_.../...g...t...r...p...P...h..b....."
         self.assertRaises(ParseError, parse_position, packet_type, packet)
+
+
+    def test_aespg4_weather_zero_wind_means_missing(self):
+        # AESPG4 devices send 000/000g000 when no wind sensor data exists;
+        # interpret it the same as .../...g... (no wind fields).
+        packet = "E27AFE-1>AESPG4,TCPIP*,qAC,APRSTH:@010459z1404.25N\\10148.26E_000/000g000t095r...p...P...h41b10110L000 comment"
+        result = parse(packet)
+        self.assertEqual(result['to'], 'AESPG4')
+        self.assertNotIn('wind_direction', result['weather'])
+        self.assertNotIn('wind_speed', result['weather'])
+        self.assertNotIn('wind_gust', result['weather'])
+        self.assertEqual(result['weather']['temperature'], (95.0 - 32) / 1.8)
+        self.assertEqual(result['weather']['humidity'], 41)
+        self.assertEqual(result['weather']['pressure'], 1011.0)
+        self.assertEqual(result['weather']['luminosity'], 0)
+        packet_missing = packet.replace('_000/000g000', '_.../...g...')
+        self.assertEqual(result['weather'], parse(packet_missing)['weather'])
+
+    def test_aespg4_weather_only_zero_wind_means_no_weather(self):
+        packet = "E27AFE-1>AESPG4,TCPIP*,qAC,APRSTH:@010459z1404.25N\\10148.26E_000/000g000"
+        self.assertRaises(ParseError, parse, packet)
+
+    def test_non_aespg4_weather_zero_wind_kept(self):
+        packet = "HS5TQA-13>APE32L-1,qAS,1NW020:@310628z1553.67N/10005.77E_332/000g000t088r000p...P...h51b"
+        result = parse(packet)
+        self.assertEqual(result['weather']['wind_direction'], 332)
+        self.assertEqual(result['weather']['wind_speed'], 0.0)
+        self.assertEqual(result['weather']['wind_gust'], 0.0)
 
 
 if __name__ == '__main__':
